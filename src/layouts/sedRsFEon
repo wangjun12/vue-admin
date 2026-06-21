@@ -1,0 +1,341 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  Fold, Expand, HomeFilled, DataAnalysis, Grid,
+  Lock, SetUp, Monitor, Document, TrendCharts,
+  MagicStick, Menu as MenuIcon, Bell, FullScreen,
+  Setting, UserFilled, RefreshRight, Close,
+  List, Search, EditPen, Key, Tickets
+} from '@element-plus/icons-vue'
+
+const route = useRoute()
+const router = useRouter()
+
+const isCollapse = ref(false)
+const visitedViews = ref([
+  { path: '/permission/button', title: '按钮权限', closable: false }
+])
+const activeTab = computed(() => route.path)
+
+// 路由与菜单的映射关系，用于生成面包屑
+const routeMenuMap: Record<string, { title: string; icon: any; parent?: string }> = {
+  '/':                    { title: '首页',        icon: HomeFilled },
+  '/dashboard':           { title: '数据大屏',    icon: DataAnalysis },
+  '/table/basic':         { title: '基础表格',    icon: List,       parent: '超级表格' },
+  '/table/search':        { title: '搜索表格',    icon: Search,     parent: '超级表格' },
+  '/table/editable':      { title: '可编辑表格',  icon: EditPen,    parent: '超级表格' },
+  '/permission/button':   { title: '按钮权限',    icon: Key,        parent: '权限管理' },
+  '/permission/page':     { title: '页面权限',    icon: Tickets,    parent: '权限管理' },
+  '/form':                { title: '表单 Form',   icon: Document },
+  '/echarts':             { title: 'ECharts',     icon: TrendCharts },
+  '/directive':           { title: '自定义指令',  icon: MagicStick },
+  '/nested-menu':         { title: '菜单嵌套',    icon: Setting },
+}
+
+// 父级菜单信息
+const parentMenuMap: Record<string, { title: string; icon: any }> = {
+  '超级表格': { title: '超级表格', icon: Grid },
+  '权限管理': { title: '权限管理', icon: Lock },
+}
+
+// 根据当前路由动态计算面包屑数据
+const breadcrumbs = computed(() => {
+  const current = routeMenuMap[route.path]
+  if (!current) return [{ title: '首页', icon: HomeFilled, path: '/' }]
+
+  const crumbs: Array<{ title: string; icon: any; path?: string }> = [
+    { title: '首页', icon: HomeFilled, path: '/' }
+  ]
+
+  if (current.parent && parentMenuMap[current.parent]) {
+    const parent = parentMenuMap[current.parent]
+    crumbs.push({ title: parent.title, icon: parent.icon })
+  }
+
+  crumbs.push({ title: current.title, icon: current.icon })
+  return crumbs
+})
+
+const menuList = [
+  { icon: HomeFilled, title: '首页', path: '/' },
+  { icon: DataAnalysis, title: '数据大屏', path: '/dashboard' },
+  {
+    icon: Grid, title: '超级表格', children: [
+      { icon: List, title: '基础表格', path: '/table/basic' },
+      { icon: Search, title: '搜索表格', path: '/table/search' },
+      { icon: EditPen, title: '可编辑表格', path: '/table/editable' },
+    ]
+  },
+  {
+    icon: Lock, title: '权限管理', children: [
+      { icon: Key, title: '按钮权限', path: '/permission/button' },
+      { icon: Tickets, title: '页面权限', path: '/permission/page' },
+    ]
+  },
+  { icon: SetUp, title: '常用组件', children: [] },
+  { icon: Monitor, title: 'Dashboard', children: [] },
+  { icon: Document, title: '表单 Form', path: '/form' },
+  { icon: TrendCharts, title: 'ECharts', path: '/echarts' },
+  { icon: MagicStick, title: '自定义指令', path: '/directive' },
+  { icon: Setting, title: '菜单嵌套', path: '/nested-menu' },
+]
+
+function toggleSidebar() {
+  isCollapse.value = !isCollapse.value
+}
+function handleMenuSelect(path: string) { router.push(path) }
+function handleBreadcrumbClick(crumb: { path?: string }) {
+  if (crumb.path) router.push(crumb.path)
+}
+function removeTab(targetPath: string) {
+  const index = visitedViews.value.findIndex(v => v.path === targetPath)
+  if (index > -1 && visitedViews.value[index].closable !== false) {
+    visitedViews.value.splice(index, 1)
+    if (targetPath === activeTab.value) {
+      const last = visitedViews.value[visitedViews.value.length - 1]
+      router.push(last?.path || '/')
+    }
+  }
+}
+</script>
+
+<template>
+  <div class="admin-layout">
+    <aside class="sidebar" :class="{ collapsed: isCollapse }">
+      <div class="logo-area">
+        <span class="logo-icon">V</span>
+        <transition name="fade">
+          <span v-show="!isCollapse" class="logo-text">Geeker Admin</span>
+        </transition>
+      </div>
+
+      <div class="menu-scroll-wrapper">
+        <el-menu
+          :default-active="activeTab"
+          :collapse="isCollapse"
+          :collapse-transition="false"
+          background-color="#ffffff"
+          text-color="#333333"
+          active-text-color="#13c2c2"
+          @select="handleMenuSelect"
+        >
+          <template v-for="(item, idx) in menuList" :key="idx">
+            <el-sub-menu v-if="item.children && item.children.length > 0" :index="item.title">
+              <template #title>
+                <el-icon><component :is="item.icon" /></el-icon>
+                <span>{{ item.title }}</span>
+              </template>
+              <el-menu-item
+                v-for="child in item.children"
+                :key="child.path"
+                :index="child.path"
+              >
+                <el-icon v-if="child.icon"><component :is="child.icon" /></el-icon>
+                {{ child.title }}
+              </el-menu-item>
+            </el-sub-menu>
+            <el-menu-item v-else :index="item.path || item.title">
+              <el-icon><component :is="item.icon" /></el-icon>
+              <template #title>{{ item.title }}</template>
+            </el-menu-item>
+          </template>
+        </el-menu>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <!-- ====== Header（折叠按钮 + ★ 面包屑 + 工具区）====== -->
+      <header class="header">
+        <div class="header-left">
+          <!-- 折叠按钮 -->
+          <el-icon class="collapse-btn" @click="toggleSidebar">
+            <Fold v-if="!isCollapse" />
+            <Expand v-else />
+          </el-icon>
+
+          <!-- ★ 面包屑（在 Header 内部，紧挨折叠按钮右侧） -->
+          <el-breadcrumb separator=">" class="header-breadcrumb">
+            <el-breadcrumb-item
+              v-for="(crumb, bIdx) in breadcrumbs"
+              :key="bIdx"
+              :class="{ 'is-current': !crumb.path || crumb.path === route.path }"
+              @click="handleBreadcrumbClick(crumb)"
+            >
+              <el-icon class="breadcrumb-icon"><component :is="crumb.icon" /></el-icon>
+              {{ crumb.title }}
+            </el-breadcrumb-item>
+          </el-breadcrumb>
+        </div>
+
+        <div class="header-right">
+          <el-tooltip content="全屏"><el-icon class="tool-icon"><FullScreen /></el-icon></el-tooltip>
+          <el-badge :value="3" :max="99"><el-icon class="tool-icon"><Bell /></el-icon></el-badge>
+          <el-dropdown trigger="click">
+            <div class="user-info">
+              <el-avatar :size="28" style="background-color:#13c2c2;color:#fff">G</el-avatar>
+              <span class="username">Geeker</span>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>个人中心</el-dropdown-item>
+                <el-dropdown-item divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </header>
+
+      <!-- ====== 标签页导航栏 ====== -->
+      <div class="tabs-bar">
+        <div class="tabs-wrapper">
+          <div
+            v-for="tab in visitedViews"
+            :key="tab.path"
+            class="tab-item"
+            :class="{ active: tab.path === activeTab }"
+            @click="router.push(tab.path)"
+          >
+            <span class="tab-label">{{ tab.title }}</span>
+            <el-icon v-if="tab.closable !== false" class="tab-close" @click.stop="removeTab(tab.path)"><Close /></el-icon>
+          </div>
+        </div>
+        <div class="tabs-extra">
+          <el-icon class="extra-icon"><RefreshRight /></el-icon>
+          <el-icon class="extra-icon"><Close /></el-icon>
+          <el-dropdown trigger="click">
+            <el-icon class="extra-icon"><MenuIcon /></el-icon>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>关闭其他</el-dropdown-item>
+                <el-dropdown-item>关闭所有</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
+
+      <main class="content-area">
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" />
+        </RouterView>
+      </main>
+
+      <footer class="footer">2023 © Geeker-Admin by Geeker Technology.</footer>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* ====== 布局容器 ====== */
+.admin-layout {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #f0f2f5;
+}
+
+/* ====== 侧边栏 ====== */
+.sidebar {
+  width: 220px;
+  height: 100vh;
+  background-color: #ffffff;
+  border-right: 1px solid #e8e8e8;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(0);
+  will-change: width;
+  contain: layout style paint;
+}
+.sidebar.collapsed { width: 64px; }
+.sidebar { transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+
+/* Logo */
+.logo-area {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+  z-index: 5;
+  background-color: #ffffff;
+  position: relative;
+}
+.logo-icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, #13c2c2, #36cfc9);
+  color: #fff; font-size: 20px; font-weight: bold;
+  border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.logo-text { font-size: 16px; font-weight: 700; color: #333; white-space: nowrap; letter-spacing: 1px; }
+.fade-enter-active,.fade-leave-active { transition: opacity 0.15s ease; }
+.fade-enter-from,.fade-leave-to { opacity: 0; }
+
+/* 菜单滚动区 */
+.menu-scroll-wrapper {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: none; -ms-overflow-style: none;
+  transform: translateZ(0); backface-visibility: hidden;
+}
+.menu-scroll-wrapper::-webkit-scrollbar { display: none; }
+
+/* 菜单样式 */
+.menu-scroll-wrapper :deep(.el-menu) { border-right: none; padding: 8px 0; background: transparent; }
+.menu-scroll-wrapper :deep(.el-menu-item),
+.menu-scroll-wrapper :deep(.el-sub-menu__title) {
+  height: 44px; line-height: 44px; margin: 2px 10px; border-radius: 6px; color: #333;
+}
+.menu-scroll-wrapper :deep(.el-menu-item:hover),
+.menu-scroll-wrapper :deep(.el-sub-menu__title:hover) { background-color: #f5f7fa; color: #13c2c2; }
+.menu-scroll-wrapper :deep(.el-menu-item.is-active) {
+  background-color: #e6fffb; color: #13c2c2; font-weight: 600;
+  border-left: 3px solid #13c2c2; border-radius: 4px 6px 6px 4px;
+  padding-left: calc(1rem - 3px);
+}
+.menu-scroll-wrapper :deep(.el-sub-menu .el-menu-item) {
+  padding-left: 48px; min-width: auto; height: 40px; line-height: 40px; margin: 1px 10px; border-radius: 4px;
+}
+.menu-scroll-wrapper :deep(.el-sub-menu .el-menu-item:hover) { background-color: #f5f7fa; color: #13c2c2; }
+.menu-scroll-wrapper :deep(.el-sub-menu .el-menu-item.is-active) {
+  background-color: #e6fffb; color: #13c2c2;
+  border-left: 3px solid #13c2c2; border-radius: 4px; padding-left: calc(48px - 3px);
+}
+.menu-scroll-wrapper :deep(.el-sub-menu__icon-arrow) { color: #999; }
+
+/* ====== 主区域 ====== */
+.main-area {
+  flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  contain: layout style;
+}
+
+/* ====== Header（包含折叠按钮 + 面包屑）====== */
+.header {
+  height: 56px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  box-shadow: 0 1px 4px rgba(0,21,41,.08);
+  z-index: 10;
+  flex-shrink: 0;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* 左侧内容不换行，面包屑紧跟折叠按钮 */
+  min-width: 0;
+  flex: 1;
+}
+.collapse-btn {
+  font-size: 20px;
+  cursor: pointer;
+  color: #333;
+  transition: c

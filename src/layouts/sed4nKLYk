@@ -1,0 +1,503 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  Fold, Expand, HomeFilled, DataAnalysis, Grid,
+  Lock, Component, Monitor, Document, TrendCharts,
+  MagicStick, Menu as MenuIcon, Bell, FullScreen,
+  Setting, UserFilled, RefreshRight, Close
+} from '@element-plus/icons-vue'
+
+const route = useRoute()
+const router = useRouter()
+
+// 侧边栏折叠状态
+const isCollapse = ref(false)
+
+// 标签页列表
+const visitedViews = ref([
+  { path: '/permission/button', title: '按钮权限', closable: false }
+])
+
+// 当前激活的标签页
+const activeTab = computed(() => route.path)
+
+// 侧边栏菜单数据
+const menuList = [
+  { icon: HomeFilled, title: '首页', path: '/' },
+  { icon: DataAnalysis, title: '数据大屏', path: '/dashboard' },
+  {
+    icon: Grid, title: '超级表格', children: [
+      { title: '基础表格', path: '/table/basic' },
+      { title: '搜索表格', path: '/table/search' },
+      { title: '可编辑表格', path: '/table/editable' },
+    ]
+  },
+  {
+    icon: Lock, title: '权限管理', children: [
+      { title: '按钮权限', path: '/permission/button' },
+      { title: '页面权限', path: '/permission/page' },
+    ]
+  },
+  { icon: Component, title: '常用组件', children: [] },
+  { icon: Monitor, title: 'Dashboard', children: [] },
+  { icon: Document, title: '表单 Form', path: '/form' },
+  { icon: TrendCharts, title: 'ECharts', path: '/echarts' },
+  { icon: MagicStick, title: '自定义指令', path: '/directive' },
+  { icon: Setting, title: '菜单嵌套', path: '/nested-menu' },
+]
+
+// 顶部导航链接
+const topNavLinks = [
+  { label: '首页', path: '/' },
+  { label: '权限管理', path: '/permission/button' },
+  { label: '按钮权限', path: '/permission/button' },
+]
+
+function toggleSidebar() {
+  isCollapse.value = !isCollapse.value
+}
+
+function handleMenuSelect(path: string) {
+  router.push(path)
+}
+
+function handleTopNavClick(path: string) {
+  router.push(path)
+}
+
+function removeTab(targetPath: string) {
+  const index = visitedViews.value.findIndex(v => v.path === targetPath)
+  if (index > -1 && visitedViews.value[index].closable !== false) {
+    visitedViews.value.splice(index, 1)
+    // 如果关闭的是当前标签，跳到最后一个标签
+    if (targetPath === activeTab.value) {
+      const last = visitedViews.value[visitedViews.value.length - 1]
+      router.push(last?.path || '/')
+    }
+  }
+}
+</script>
+
+<template>
+  <div class="admin-layout">
+    <!-- ========== 左侧侧边栏 ========== -->
+    <aside class="sidebar" :class="{ collapsed: isCollapse }">
+      <!-- Logo 区域 -->
+      <div class="logo-area">
+        <span class="logo-icon">V</span>
+        <transition name="fade">
+          <span v-show="!isCollapse" class="logo-text">Geeker Admin</span>
+        </transition>
+      </div>
+
+      <!-- 菜单 -->
+      <el-menu
+        :default-active="activeTab"
+        :collapse="isCollapse"
+        :collapse-transition="false"
+        text-color="#rgba(255,255,255,.65)"
+        active-text-color="#ffffff"
+        @select="handleMenuSelect"
+      >
+        <template v-for="(item, idx) in menuList" :key="idx">
+          <!-- 有子菜单 -->
+          <el-sub-menu v-if="item.children && item.children.length > 0" :index="item.title">
+            <template #title>
+              <el-icon><component :is="item.icon" /></el-icon>
+              <span>{{ item.title }}</span>
+            </template>
+            <el-menu-item
+              v-for="child in item.children"
+              :key="child.path"
+              :index="child.path"
+            >
+              {{ child.title }}
+            </el-menu-item>
+          </el-sub-menu>
+
+          <!-- 无子菜单 -->
+          <el-menu-item v-else :index="item.path || item.title">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <template #title>{{ item.title }}</template>
+          </el-menu-item>
+        </template>
+      </el-menu>
+    </aside>
+
+    <!-- ========== 右侧主区域 ========== -->
+    <div class="main-area" :class="{ expanded: isCollapse }">
+      <!-- ====== 顶部 Header ====== -->
+      <header class="header">
+        <div class="header-left">
+          <el-icon class="collapse-btn" @click="toggleSidebar">
+            <Fold v-if="!isCollapse" />
+            <Expand v-else />
+          </el-icon>
+
+          <!-- 面包屑/顶部导航 -->
+          <nav class="top-nav">
+            <a
+              v-for="link in topNavLinks"
+              :key="link.label"
+              :class="{ active: link.path === activeTab }"
+              @click="handleTopNavClick(link.path)"
+            >
+              <el-icon v-if="link.label === '首页'"><HomeFilled /></el-icon>
+              {{ link.label }}
+            </a>
+          </nav>
+        </div>
+
+        <div class="header-right">
+          <el-tooltip content="全屏">
+            <el-icon class="tool-icon"><FullScreen /></el-icon>
+          </el-tooltip>
+          <el-badge :value="3" :max="99">
+            <el-icon class="tool-icon"><Bell /></el-icon>
+          </el-badge>
+          <el-dropdown trigger="click">
+            <div class="user-info">
+              <el-avatar :size="28" style="background-color:#13c2c2; color:#fff;">G</el-avatar>
+              <span class="username">Geeker</span>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>个人中心</el-dropdown-item>
+                <el-dropdown-item divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </header>
+
+      <!-- ====== 标签页导航栏 ====== -->
+      <div class="tabs-bar">
+        <div class="tabs-wrapper">
+          <div
+            v-for="tab in visitedViews"
+            :key="tab.path"
+            class="tab-item"
+            :class="{ active: tab.path === activeTab }"
+            @click="router.push(tab.path)"
+          >
+            <span class="tab-label">{{ tab.title }}</span>
+            <el-icon
+              v-if="tab.closable !== false"
+              class="tab-close"
+              @click.stop="removeTab(tab.path)"
+            ><Close /></el-icon>
+          </div>
+        </div>
+        <div class="tabs-extra">
+          <el-icon class="extra-icon"><RefreshRight /></el-icon>
+          <el-icon class="extra-icon"><Close /></el-icon>
+          <el-dropdown trigger="click">
+            <el-icon class="extra-icon"><MenuIcon /></el-icon>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>关闭其他</el-dropdown-item>
+                <el-dropdown-item>关闭所有</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
+
+      <!-- ====== 主内容区 ====== -->
+      <main class="content-area">
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" />
+        </RouterView>
+      </main>
+
+      <!-- ====== 底部 Footer ====== -->
+      <footer class="footer">
+        2023 © Geeker-Admin by Geeker Technology.
+      </footer>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* ==================== 布局容器 ==================== */
+.admin-layout {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #f0f2f5;
+}
+
+/* ==================== 侧边栏 ==================== */
+.sidebar {
+  width: 220px;
+  height: 100vh;
+  transition: width 0.25s ease;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar.collapsed {
+  width: 64px;
+}
+.sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,.15);
+  border-radius: 2px;
+}
+
+/* Logo */
+.logo-area {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  flex-shrink: 0;
+}
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #13c2c2, #36cfc9);
+  color: #fff;
+  font-size: 20px;
+  font-weight: bold;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.logo-text {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  letter-spacing: 1px;
+}
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.2s;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
+}
+
+/* 菜单样式覆盖 */
+.sidebar :deep(.el-menu) {
+  border-right: none;
+  padding: 8px 0;
+}
+.sidebar :deep(.el-menu-item),
+.sidebar :deep(.el-sub-menu__title) {
+  height: 44px;
+  line-height: 44px;
+  margin: 2px 8px;
+  border-radius: 6px;
+}
+.sidebar :deep(.el-menu-item.is-active) {
+  background-color: #1890ff !important;
+  color: #fff !important;
+}
+.sidebar :deep(.el-sub-menu .el-menu-item) {
+  padding-left: 48px !important;
+  min-width: auto;
+  height: 40px;
+  line-height: 40px;
+}
+
+/* ==================== 右侧主区域 ==================== */
+.main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ==================== Header ==================== */
+.header {
+  height: 56px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  box-shadow: 0 1px 4px rgba(0,21,41,.08);
+  z-index: 10;
+  flex-shrink: 0;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.collapse-btn {
+  font-size: 20px;
+  cursor: pointer;
+  color: #333;
+  transition: transform 0.25s;
+}
+.collapse-btn:hover {
+  color: #1890ff;
+}
+.top-nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+.top-nav a {
+  padding: 6px 14px;
+  font-size: 14px;
+  color: #555;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.top-nav a:hover {
+  color: #1890ff;
+  background: #e6f7ff;
+}
+.top-nav a.active {
+  color: #1890ff;
+  font-weight: 600;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.tool-icon {
+  font-size: 18px;
+  color: #666;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.tool-icon:hover {
+  color: #1890ff;
+}
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.username {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+}
+
+/* ==================== 标签页栏 ==================== */
+.tabs-bar {
+  height: 40px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid #eee;
+  flex-shrink: 0;
+}
+.tabs-wrapper {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs-wrapper::-webkit-scrollbar {
+  display: none;
+}
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  height: 30px;
+  font-size: 13px;
+  color: #666;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #fafafa;
+  transition: all 0.2s;
+  position: relative;
+}
+.tab-item:hover {
+  color: #1890ff;
+}
+.tab-item.active {
+  color: #1890ff;
+  background: #fff;
+  border-bottom-color: #fff;
+  border-top: 2px solid #1890ff;
+  z-index: 1;
+}
+.tab-label {
+  user-select: none;
+}
+.tab-close {
+  font-size: 11px;
+  border-radius: 50%;
+  padding: 1px;
+  transition: all 0.15s;
+}
+.tab-close:hover {
+  background: #ddd;
+  color: #333;
+}
+.tabs-extra {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+.extra-icon {
+  font-size: 14px;
+  color: #999;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+}
+.extra-icon:hover {
+  color: #1890ff;
+  background: #f0f0f0;
+}
+
+/* ==================== 内容区 ==================== */
+.content-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  background: #f0f2f5;
+}
+.content-area::-webkit-scrollbar {
+  width: 6px;
+}
+.content-area::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 3px;
+}
+
+/* ==================== Footer ==================== */
+.footer {
+  text-align: center;
+  padding: 12px 0;
+  font-size: 13px;
+  color: #aaa;
+  background: #f0f2f5;
+  flex-shrink: 0;
+}
+</style>
